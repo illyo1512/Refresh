@@ -3,7 +3,7 @@ package com.refresh.refresh.controller;
 import com.refresh.refresh.dto.UserDTO;
 import com.refresh.refresh.entity.User;
 import com.refresh.refresh.service.UserService;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -11,10 +11,10 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/users")
+@RequiredArgsConstructor
 public class UserController {
 
-    @Autowired
-    private UserService userService;
+    private final UserService userService;
 
     @GetMapping
     public List<UserDTO> getAllUsers() {

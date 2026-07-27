@@ -2,7 +2,7 @@ package com.refresh.refresh.service;
 
 import com.refresh.refresh.entity.User;
 import com.refresh.refresh.repository.UserRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -12,13 +12,10 @@ import java.util.List;
  * 사용자 CRUD 작업 및 인증 관련 비즈니스 로직을 처리합니다.
  */
 @Service
+@RequiredArgsConstructor
 public class UserService {
 
-    /**
-     * 사용자 데이터 접근을 위한 Repository 의존성 주입
-     */
-    @Autowired
-    private UserRepository userRepository;
+    private final UserRepository userRepository;
 
     /**
      * 모든 사용자 목록을 조회합니다.

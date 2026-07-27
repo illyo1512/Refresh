@@ -3,7 +3,7 @@ package com.refresh.refresh.service;
 import com.refresh.refresh.entity.RouteBoard;
 import com.refresh.refresh.repository.RouteBoardRepository;
 import com.refresh.refresh.repository.CommentRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -15,13 +15,11 @@ import java.util.Map;
 import java.time.LocalDateTime;
 
 @Service
+@RequiredArgsConstructor
 public class RouteBoardService {
     
-    @Autowired
-    private RouteBoardRepository routeBoardRepository;
-    
-    @Autowired
-    private CommentRepository commentRepository;
+    private final RouteBoardRepository routeBoardRepository;
+    private final CommentRepository commentRepository;
     
     /**
      * 모든 경로 게시판 정보를 가져오는 메서드

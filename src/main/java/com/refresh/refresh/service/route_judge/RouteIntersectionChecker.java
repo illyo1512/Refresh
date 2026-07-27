@@ -2,7 +2,7 @@ package com.refresh.refresh.service.route_judge;
 
 import com.graphhopper.ResponsePath;
 import com.graphhopper.util.PointList;
-import com.refresh.refresh.dto.Route_InfoDTO;
+import com.refresh.refresh.dto.RouteInfoDTO;
 import org.locationtech.jts.geom.*;
 import org.springframework.stereotype.Component;
 
@@ -23,7 +23,7 @@ public class RouteIntersectionChecker {
      * @param dangerZones 위험구역 Polygon 리스트
      * @return true = 겹침 있음, false = 안전한 경로
      */
-    public boolean isRouteIntersectingDangerZones(List<Route_InfoDTO.RouteCoordinate> routeCoords, List<Polygon> dangerZones) {
+    public boolean isRouteIntersectingDangerZones(List<RouteInfoDTO.RouteCoordinate> routeCoords, List<Polygon> dangerZones) {
         if (routeCoords == null || routeCoords.size() < 2 || dangerZones == null || dangerZones.isEmpty()) {
             return false; // 경로가 비정상일 경우 안전하다고 간주
         }

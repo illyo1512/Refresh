@@ -6,9 +6,8 @@ import lombok.NoArgsConstructor;
 
 import java.util.List;
 
-
 /* 길찾기에 관련된 DTO 클래스 */
-public class Route_InfoDTO {
+public class RouteInfoDTO {
 
     @Data
     @AllArgsConstructor

@@ -13,26 +13,24 @@ import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.MultiPolygon;
 import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.io.geojson.GeoJsonReader;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
 
 /**
- * GraphHopper 8.0 초기화 + GeoJSON No-Go 영역 적용 (util.* 패키지에 맞춘 최종 버전)
- * -----------------------------------------------------------------------------
- * - JsonFeature / JsonFeatureCollection 은 com.graphhopper.util.* 에 존재
- * - Statement 는 com.graphhopper.json.Statement 그대로 유지
- * - CustomModel#addAreas(JsonFeatureCollection) & addToPriority(Statement) 사용
+ * GraphHopper 8.0 초기화 + GeoJSON No-Go 영역 적용
  */
 @Slf4j
 @Configuration
-public class GraphHopperinit {
+public class GraphHopperInit {
 
-    @org.springframework.beans.factory.annotation.Value("${app.geojson.no-go-path:data/customModels/danger_zones.geojson}")
+    @Value("${app.geojson.no-go-path:data/customModels/danger_zones.geojson}")
     private String noGoGeojsonPath;
 
     /* ───────────────────────── GraphHopper Bean ───────────────────────── */
@@ -59,7 +57,14 @@ public class GraphHopperinit {
             Path pbfPath = Paths.get(osmFilePath);
             Path cachePath = Paths.get(graphCachePath);
 
-            if (!Files.exists(pbfPath) && (!Files.exists(cachePath) || Files.list(cachePath).findAny().isEmpty())) {
+            boolean hasCacheFiles = false;
+            if (Files.exists(cachePath) && Files.isDirectory(cachePath)) {
+                try (DirectoryStream<Path> stream = Files.newDirectoryStream(cachePath)) {
+                    hasCacheFiles = stream.iterator().hasNext();
+                }
+            }
+
+            if (!Files.exists(pbfPath) && !hasCacheFiles) {
                 log.warn("OSM PBF 파일({}) 및 그래프 캐시가 존재하지 않습니다. GraphHopper 초기화를 건너끕니다.", pbfPath.toAbsolutePath());
                 return hopper;
             }
@@ -115,7 +120,6 @@ public class GraphHopperinit {
     private Profile createFootFastestProfile() {
         CustomModel cm = new CustomModel();
         cm.setDistanceInfluence(0.0);
-        // No-Go 영역은 FASTEST 프로필에 적용하지 않음
         return new Profile("foot_fastest")
                 .setVehicle("foot")
                 .setWeighting("custom")
@@ -138,7 +142,6 @@ public class GraphHopperinit {
     private Profile createCarFastestProfile() {
         CustomModel cm = new CustomModel();
         cm.setDistanceInfluence(0.0);
-        // No-Go 영역은 FASTEST 프로필에 적용하지 않음
         return new Profile("car_fastest")
                 .setVehicle("car")
                 .setWeighting("custom")

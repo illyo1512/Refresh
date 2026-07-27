@@ -12,7 +12,7 @@ import java.util.*;
 
 /**
  * GraphHopper 경로 계산 / 분석 서비스 (동기 방식)
- * - GraphHopper 인스턴스는 GraphHopperinit으로부터 직접 주입받아 사용
+ * - GraphHopper 인스턴스는 GraphHopperInit으로부터 직접 주입받아 사용
  * - 애플리케이션 시작 시 이미 준비된 상태이므로 상태 확인 불필요
  */
 @Slf4j

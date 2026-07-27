@@ -2,7 +2,7 @@ package com.refresh.refresh.controller;
 
 import com.refresh.refresh.entity.RouteBoard;
 import com.refresh.refresh.service.RouteBoardService;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -22,10 +22,10 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/api/boards")
+@RequiredArgsConstructor
 public class RouteBoardController {
     
-    @Autowired
-    private RouteBoardService routeBoardService;
+    private final RouteBoardService routeBoardService;
     
     /**
      * 모든 게시글을 페이징하여 조회합니다.

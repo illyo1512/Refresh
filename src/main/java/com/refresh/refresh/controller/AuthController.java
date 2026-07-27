@@ -5,7 +5,7 @@ import com.refresh.refresh.dto.LoginRequestDTO;
 import com.refresh.refresh.dto.SignupRequestDTO;
 import com.refresh.refresh.entity.User;
 import com.refresh.refresh.service.AuthService;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -15,13 +15,10 @@ import org.springframework.web.bind.annotation.*;
  */
 @RestController
 @RequestMapping("/api/auth")
+@RequiredArgsConstructor
 public class AuthController {
 
-    /**
-     * 인증 관련 비즈니스 로직 처리를 위한 AuthService 의존성 주입
-     */
-    @Autowired
-    private AuthService authService;
+    private final AuthService authService;
 
     /**
      * 회원가입 API

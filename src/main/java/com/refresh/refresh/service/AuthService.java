@@ -2,7 +2,7 @@ package com.refresh.refresh.service;
 
 import com.refresh.refresh.entity.User;
 import com.refresh.refresh.repository.UserRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -11,25 +11,12 @@ import org.springframework.stereotype.Service;
  * 회원가입, 로그인, 비밀번호 변경 등의 인증 기능을 제공합니다.
  */
 @Service
+@RequiredArgsConstructor
 public class AuthService {
     
-    /**
-     * 사용자 데이터 접근을 위한 Repository 의존성 주입
-     */
-    @Autowired
-    private UserRepository userRepository;
-    
-    /**
-     * 사용자 관련 비즈니스 로직을 위한 UserService 의존성 주입
-     */
-    @Autowired
-    private UserService userService;
-    
-    /**
-     * 비밀번호 암호화를 위한 BCryptPasswordEncoder 의존성 주입
-     */
-    @Autowired
-    private BCryptPasswordEncoder passwordEncoder;
+    private final UserRepository userRepository;
+    private final UserService userService;
+    private final BCryptPasswordEncoder passwordEncoder;
     
     /**
      * 이메일 중복 여부를 확인합니다.
