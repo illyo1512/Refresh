@@ -61,8 +61,6 @@ dependencies {
     // 해쉬화 및 암호화
     implementation 'org.springframework.boot:spring-boot-starter-security'
 
-    //Spring Boot Actuator를 사용
-    implementation 'org.springframework.boot:spring-boot-starter-actuator'
     // ─ 선택 (Prometheus 메트릭스 노출이 필요할 때) ─
     runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
 

@@ -60,7 +60,7 @@ public class AuthController {
             User savedUser = authService.registerUser(user);
             
             // 응답용 DTO 변환 (비밀번호 제외)
-            UserDTO userDTO = convertToDTO(savedUser);
+            UserDTO userDTO = UserDTO.fromEntity(savedUser);
             return ResponseEntity.ok(userDTO);
             
         } catch (Exception e) {
@@ -84,7 +84,7 @@ public class AuthController {
             }
 
             // 응답용 DTO 변환 (비밀번호 제외)
-            UserDTO userDTO = convertToDTO(user);
+            UserDTO userDTO = UserDTO.fromEntity(user);
             return ResponseEntity.ok(userDTO);
             
         } catch (RuntimeException e) {
@@ -117,27 +117,5 @@ public class AuthController {
         } catch (Exception e) {
             return ResponseEntity.badRequest().body("비밀번호 변경에 실패했습니다: " + e.getMessage());
         }
-    }
-
-    /**
-     * User 엔티티를 UserDTO로 변환하는 헬퍼 메소드
-     * 보안상 비밀번호는 DTO에 포함하지 않습니다.
-     * @param user 변환할 User 엔티티
-     * @return 변환된 UserDTO
-     */
-    private UserDTO convertToDTO(User user) {
-        UserDTO userDTO = new UserDTO();
-        userDTO.setUserId(user.getUserId());
-        userDTO.setEmail(user.getEmail());
-        userDTO.setId(user.getId());
-        userDTO.setNickname(user.getNickname());
-        userDTO.setGender(user.getGender());
-        userDTO.setRole(user.getRole());
-        userDTO.setPhoneNumber(user.getPhoneNumber());
-        userDTO.setUserImage(user.getUserImage());
-        userDTO.setUserBan(user.getUserBan());
-        userDTO.setCreatedAt(user.getCreatedAt());
-        // 비밀번호는 DTO에 포함하지 않음 (보안상)
-        return userDTO;
     }
 }

@@ -2,7 +2,7 @@ package com.refresh.refresh.controller.TestController;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.refresh.refresh.service.ExcutePythonSerivce;
+import com.refresh.refresh.service.ExecutePythonService;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/test")
 public class PythonTestController {
 
-    private final ExcutePythonSerivce pythonService;
+    private final ExecutePythonService pythonService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
@@ -59,11 +59,7 @@ public class PythonTestController {
             
             // 1단계: 크롤링 실행
             log.info("1단계: 뉴스 크롤링 실행 중...");
-            String crawlingResult = pythonService.executeNewsCrawling();
-            log.info("크롤링 원본 결과: {}", crawlingResult);
-            
-            // JSON 부분만 추출
-            String cleanCrawlingJson = extractJsonFromOutput(crawlingResult);
+            String cleanCrawlingJson = pythonService.executeNewsCrawling();
             log.info("추출된 JSON: {}", cleanCrawlingJson);
             
             // 크롤링 결과 파싱
@@ -92,13 +88,10 @@ public class PythonTestController {
             if (hasNewArticles && crawlNum > 0) {
                 log.info("2단계: AI 키워드 추출 실행 중... (범위: 1-{})", crawlNum);
                 
-                // 기사 디렉토리 경로 (크롤링 결과에서 추출하거나 기본값 사용)
-                String articleDirectory = extractArticleDirectory(crawlingJson);
+                String articleDirectory = pythonService.extractArticleDirectory(crawlingJson);
                 
                 try {
-                    // crawlNum을 기반으로 범위 자동 설정하여 AI 실행
-                    String aiOutput = pythonService.executeAiKeywordExtractionByCrawlNum(articleDirectory, crawlNum);
-                    aiResult = extractJsonFromOutput(aiOutput);
+                    aiResult = pythonService.executeAiKeywordExtractionByCrawlNum(articleDirectory, crawlNum);
                     log.info("AI 키워드 추출 완료");
                 } catch (Exception aiException) {
                     log.error("AI 키워드 추출 실패", aiException);
@@ -107,11 +100,10 @@ public class PythonTestController {
             } else if (hasNewArticles && crawlNum == 0) {
                 log.warn("새로운 기사가 있다고 하지만 crawlNum이 0입니다. 전체 파일 처리 시도...");
                 
-                String articleDirectory = extractArticleDirectory(crawlingJson);
+                String articleDirectory = pythonService.extractArticleDirectory(crawlingJson);
                 
                 try {
-                    String aiOutput = pythonService.executeAiKeywordExtraction(articleDirectory);
-                    aiResult = extractJsonFromOutput(aiOutput);
+                    aiResult = pythonService.executeAiKeywordExtraction(articleDirectory);
                     log.info("AI 키워드 추출 완료 (전체 처리)");
                 } catch (Exception aiException) {
                     log.error("AI 키워드 추출 실패 (전체 처리)", aiException);
@@ -149,24 +141,18 @@ public class PythonTestController {
             
             String result;
             if (crawlNum != null && crawlNum > 0) {
-                // 크롤링 개수 기반
                 log.info("크롤링 개수 기반 AI 키워드 추출 (범위: 1-{})", crawlNum);
                 result = pythonService.executeAiKeywordExtractionByCrawlNum(articleDirectory, crawlNum);
             } else if (range != null && !range.isEmpty()) {
-                // 범위 지정
                 log.info("범위 지정 AI 키워드 추출 (범위: {})", range);
                 result = pythonService.executeAiKeywordExtraction(articleDirectory, range);
             } else {
-                // 전체 처리
                 log.info("전체 파일 AI 키워드 추출");
                 result = pythonService.executeAiKeywordExtraction(articleDirectory);
             }
             
-            // JSON 부분만 추출
-            String cleanResult = extractJsonFromOutput(result);
-            
             log.info("AI 키워드 추출 완료");
-            return ResponseEntity.ok(cleanResult);
+            return ResponseEntity.ok(result);
         } catch (Exception e) {
             log.error("AI 키워드 추출 실행 중 오류", e);
             return ResponseEntity.internalServerError()
@@ -186,65 +172,14 @@ public class PythonTestController {
             log.info("범위별 AI 키워드 추출 테스트 - 디렉토리: {}, 범위: {}", articleDirectory, range);
             
             String result = pythonService.executeAiKeywordExtraction(articleDirectory, range);
-            String cleanResult = extractJsonFromOutput(result);
             
             log.info("범위별 AI 키워드 추출 테스트 완료");
-            return ResponseEntity.ok(cleanResult);
+            return ResponseEntity.ok(result);
         } catch (Exception e) {
             log.error("범위별 AI 키워드 추출 테스트 중 오류", e);
             return ResponseEntity.internalServerError()
                     .body("{\"success\": false, \"message\": \"테스트 실행 실패: " + e.getMessage() + "\"}");
         }
-    }
-
-    /**
-     * 파이썬 출력에서 JSON 부분만 추출
-     */
-    private String extractJsonFromOutput(String output) {
-        // 마커를 사용하는 경우 (AI 키워드 추출)
-        String startMarker = "=== JSON_RESULT_START ===";
-        String endMarker = "=== JSON_RESULT_END ===";
-        
-        int startIndex = output.indexOf(startMarker);
-        int endIndex = output.indexOf(endMarker);
-        
-        if (startIndex != -1 && endIndex != -1) {
-            return output.substring(startIndex + startMarker.length(), endIndex).trim();
-        }
-        
-        // 마커가 없는 경우 JSON 직접 추출 시도 (크롤링)
-        // 가장 마지막에 나오는 JSON 객체를 찾음
-        String[] lines = output.split("\n");
-        for (int i = lines.length - 1; i >= 0; i--) {
-            String line = lines[i].trim();
-            if (line.startsWith("{") && line.endsWith("}")) {
-                try {
-                    // JSON 유효성 검사
-                    objectMapper.readTree(line);
-                    return line;
-                } catch (Exception e) {
-                    // JSON이 아니면 계속 찾기
-                    continue;
-                }
-            }
-        }
-        
-        // JSON을 찾지 못한 경우 전체 출력 반환
-        log.warn("JSON을 찾지 못했습니다. 전체 출력: {}", output);
-        return output;
-    }
-
-    /**
-     * 크롤링 결과에서 기사 디렉토리 경로 추출
-     */
-    private String extractArticleDirectory(JsonNode crawlingJson) {
-        // 크롤링 결과에 디렉토리 정보가 있으면 사용, 없으면 기본값
-        String directory = crawlingJson.path("articleDirectory").asText("");
-        if (directory.isEmpty()) {
-            // 기본 디렉토리 경로 (paths.py에서 설정된 경로와 일치해야 함)
-            directory = "../../data/crawling/naver_articles";
-        }
-        return directory;
     }
 
     /**

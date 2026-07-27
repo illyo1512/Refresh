@@ -45,10 +45,7 @@ public class RouteBoardController {
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String sortDir) {
         
-        // 정렬 방향에 따라 Sort 객체 생성
-        Sort sort = sortDir.equals("asc") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
-        Pageable pageable = PageRequest.of(page, size, sort);
-        
+        Pageable pageable = createPageable(page, size, sortBy, sortDir);
         return ResponseEntity.ok(routeBoardService.getAllPosts(pageable));
     }
     
@@ -85,9 +82,7 @@ public class RouteBoardController {
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String sortDir) {
         
-        Sort sort = sortDir.equals("asc") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
-        Pageable pageable = PageRequest.of(page, size, sort);
-        
+        Pageable pageable = createPageable(page, size, sortBy, sortDir);
         return ResponseEntity.ok(routeBoardService.getPostsByStatus(boardStatus, pageable));
     }
     
@@ -111,9 +106,7 @@ public class RouteBoardController {
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String sortDir) {
         
-        Sort sort = sortDir.equals("asc") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
-        Pageable pageable = PageRequest.of(page, size, sort);
-        
+        Pageable pageable = createPageable(page, size, sortBy, sortDir);
         return ResponseEntity.ok(routeBoardService.getPostsByCategory(categoryId, pageable));
     }
     
@@ -146,9 +139,7 @@ public class RouteBoardController {
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String sortDir) {
         
-        Sort sort = sortDir.equals("asc") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
-        Pageable pageable = PageRequest.of(page, size, sort);
-        
+        Pageable pageable = createPageable(page, size, sortBy, sortDir);
         Page<RouteBoard> result;
         
         // 검색 타입에 따른 분기 처리
@@ -174,6 +165,11 @@ public class RouteBoardController {
         }
         
         return ResponseEntity.ok(result);
+    }
+
+    private Pageable createPageable(int page, int size, String sortBy, String sortDir) {
+        Sort sort = "asc".equalsIgnoreCase(sortDir) ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        return PageRequest.of(page, size, sort);
     }
     
     /**

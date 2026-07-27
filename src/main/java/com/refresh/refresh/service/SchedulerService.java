@@ -23,19 +23,10 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class SchedulerService {
 
-    private final ExcutePythonSerivce pythonService;
+    private final ExecutePythonService pythonService;
     private final RealtimeDangerService realtimeDangerService;
-    private final DangerAlertWebSocketService dangerAlertWebSocketService; // 추가
+    private final DangerAlertWebSocketService dangerAlertWebSocketService;
     private final ObjectMapper objectMapper = new ObjectMapper();
-
-    @Value("${python.executable.path:python}")
-    private String pythonExecutablePath;
-
-    @Value("${python.scripts.directory:scripts_py}")
-    private String scriptsDirectory;
-
-    @Value("${python.execution.timeout:300}")
-    private long executionTimeoutSeconds;
 
     // 범죄 키워드별 위험도 ID 매핑
     private static final Map<String, Integer> CRIME_KEYWORD_TO_DANGER_ID = new HashMap<>();
@@ -49,8 +40,7 @@ public class SchedulerService {
 
     /**
      * 5분마다 크롤링 + AI 키워드 추출 실행
-     * cron: 초 분 시 일 월 요일
-     * 0 *"/5" * * * * = 매 5분마다 실행
+     * cron: 매 5분마다 실행 (0 0/5 * * * *)
      */
     @Scheduled(cron = "0 */5 * * * *")
     public void executeScheduledCrawlingWithAI() {
@@ -60,10 +50,7 @@ public class SchedulerService {
         try {
             // 1단계: 크롤링 실행
             log.info("1단계: 뉴스 크롤링 실행 중...");
-            String crawlingResult = pythonService.executeNewsCrawling();
-            
-            // JSON 부분만 추출
-            String cleanCrawlingJson = extractJsonFromOutput(crawlingResult);
+            String cleanCrawlingJson = pythonService.executeNewsCrawling();
             log.info("크롤링 결과 추출 완료");
             
             // 크롤링 결과 파싱
@@ -96,11 +83,10 @@ public class SchedulerService {
                 log.info("2단계: AI 키워드 추출 실행 중... (범위: 1-{})", crawlNum);
                 
                 try {
-                    String articleDirectory = extractArticleDirectory(crawlingJson);
+                    String articleDirectory = pythonService.extractArticleDirectory(crawlingJson);
                     
                     // crawlNum을 기반으로 범위 자동 설정하여 AI 실행
-                    String aiOutput = pythonService.executeAiKeywordExtractionByCrawlNum(articleDirectory, crawlNum);
-                    String aiResult = extractJsonFromOutput(aiOutput);
+                    String aiResult = pythonService.executeAiKeywordExtractionByCrawlNum(articleDirectory, crawlNum);
                     
                     JsonNode aiJson = objectMapper.readTree(aiResult);
                     int processedFiles = aiJson.path("processed_files").asInt(0);
@@ -244,54 +230,11 @@ public class SchedulerService {
     }
 
     /**
-     * 매일 자정에 로그 정리 (선택사항)
-     * 0 0 0 * * * = 매일 자정
+     * 매일 자정에 로그 정리
      */
     @Scheduled(cron = "0 0 0 * * *")
     public void dailyLogCleanup() {
         String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
         log.info("=== 일일 로그 정리 [{}] ===", timestamp);
-        
-        // 여기에 로그 정리 로직 추가 가능
-        // 예: 오래된 크롤링 파일 삭제, 캐시 정리 등
-    }
-
-    /**
-     * 파이썬 출력에서 JSON 부분만 추출 (간소화됨)
-     * 이제 크롤링과 AI 스크립트 모두 마커 없이 JSON 출력
-     */
-    private String extractJsonFromOutput(String output) {
-        // 마지막에 나오는 유효한 JSON 라인 찾기
-        String[] lines = output.split("\n");
-        for (int i = lines.length - 1; i >= 0; i--) {
-            String line = lines[i].trim();
-            if (line.startsWith("{") && line.endsWith("}")) {
-                try {
-                    // JSON 유효성 검사
-                    objectMapper.readTree(line);
-                    log.debug("JSON 추출 성공: {}", line);
-                    return line;
-                } catch (Exception e) {
-                    // 유효하지 않은 JSON이면 계속 찾기
-                    continue;
-                }
-            }
-        }
-        
-        // JSON을 찾지 못한 경우
-        log.warn("JSON을 찾지 못했습니다. 전체 출력 길이: {} chars", output.length());
-        log.debug("전체 출력 내용: {}", output);
-        return "{\"success\": false, \"message\": \"JSON 결과를 찾을 수 없습니다.\"}";
-    }
-
-    /**
-     * 크롤링 결과에서 기사 디렉토리 경로 추출
-     */
-    private String extractArticleDirectory(JsonNode crawlingJson) {
-        String directory = crawlingJson.path("articleDirectory").asText("");
-        if (directory.isEmpty()) {
-            directory = "../../data/crawling/naver_articles";
-        }
-        return directory;
     }
 }

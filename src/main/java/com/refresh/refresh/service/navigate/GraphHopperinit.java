@@ -32,7 +32,8 @@ import java.util.Arrays;
 @Configuration
 public class GraphHopperinit {
 
-    private static final String NO_GO_GEOJSON = "C:\\Users\\lee\\IdeaProjects\\Refresh\\data\\customModels\\danger_zones.geojson";
+    @org.springframework.beans.factory.annotation.Value("${app.geojson.no-go-path:data/customModels/danger_zones.geojson}")
+    private String noGoGeojsonPath;
 
     /* ───────────────────────── GraphHopper Bean ───────────────────────── */
     @Bean
@@ -42,8 +43,11 @@ public class GraphHopperinit {
         try {
             hopper.setMinNetworkSize(0);
 
-            hopper.setOSMFile("data/south-korea-latest.osm.pbf");
-            hopper.setGraphHopperLocation("data/graph-cache");
+            String osmFilePath = "data/south-korea-latest.osm.pbf";
+            String graphCachePath = "data/graph-cache";
+
+            hopper.setOSMFile(osmFilePath);
+            hopper.setGraphHopperLocation(graphCachePath);
 
             hopper.setProfiles(Arrays.asList(
                     createFootFastestProfile(),
@@ -52,19 +56,27 @@ public class GraphHopperinit {
                     createCarAvoidProfile()
             ));
 
+            Path pbfPath = Paths.get(osmFilePath);
+            Path cachePath = Paths.get(graphCachePath);
+
+            if (!Files.exists(pbfPath) && (!Files.exists(cachePath) || Files.list(cachePath).findAny().isEmpty())) {
+                log.warn("OSM PBF 파일({}) 및 그래프 캐시가 존재하지 않습니다. GraphHopper 초기화를 건너끕니다.", pbfPath.toAbsolutePath());
+                return hopper;
+            }
+
             log.info("OSM 데이터 로드 / 그래프 생성");
             hopper.importOrLoad();
             log.info("GraphHopper 8.0 초기화 완료");
             return hopper;
         } catch (Exception e) {
-            log.error("GraphHopper 8.0 초기화 실패", e);
-            throw new RuntimeException(e);
+            log.error("GraphHopper 8.0 초기화 경고: {}", e.getMessage());
+            return hopper;
         }
     }
 
     /* ──────────────────────── No-Go 영역 주입 ───────────────────────── */
     private void applyNoGoAreas(CustomModel cm) {
-        Path path = Paths.get(NO_GO_GEOJSON);
+        Path path = Paths.get(noGoGeojsonPath);
         if (!Files.exists(path)) {
             log.warn("No-Go GeoJSON 파일을 찾을 수 없어 회피 영역을 적용하지 않습니다: {}", path);
             return;

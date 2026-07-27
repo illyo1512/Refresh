@@ -1,5 +1,7 @@
 package com.refresh.refresh.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -7,6 +9,7 @@ import org.springframework.stereotype.Service;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -15,11 +18,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import java.nio.charset.StandardCharsets;
 
 @Slf4j
 @Service
-public class ExcutePythonSerivce {
+public class ExecutePythonService {
 
     @Value("${python.executable.path:python}")
     private String pythonExecutablePath;
@@ -29,6 +31,8 @@ public class ExcutePythonSerivce {
 
     @Value("${python.execution.timeout:300}")
     private long executionTimeoutSeconds;
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
      * 네이버 뉴스 크롤링 실행
@@ -42,10 +46,10 @@ public class ExcutePythonSerivce {
             command.add(getScriptPath("crawling_script/crawling_txt.py"));
 
             log.info("뉴스 크롤링 스크립트 실행 시작");
-            String result = executeCommand(command);
+            String rawOutput = executeCommand(command);
             log.info("뉴스 크롤링 스크립트 실행 완료");
             
-            return result;
+            return extractJsonFromOutput(rawOutput);
 
         } catch (Exception e) {
             log.error("뉴스 크롤링 실행 중 오류", e);
@@ -62,20 +66,15 @@ public class ExcutePythonSerivce {
     public String executeAiKeywordExtraction(String articleDirectory) throws Exception {
         log.info("AI 키워드 추출 시작 - 디렉토리: {}", articleDirectory);
         
-        // 파이썬 스크립트 경로
         String scriptPath = getScriptPath("AI_script/ai_keyword.py");
         
-        // 명령어 구성 (범위 없이 전체 파일 처리)
         List<String> command = Arrays.asList(
             pythonExecutablePath,
             scriptPath,
-            articleDirectory  // 디렉토리 경로만 전달
+            articleDirectory
         );
         
-        // 파이썬 스크립트 실행
         String output = executeCommand(command);
-        
-        // JSON 결과 추출
         String jsonResult = extractJsonFromOutput(output);
         
         log.info("AI 키워드 추출 완료");
@@ -92,21 +91,16 @@ public class ExcutePythonSerivce {
     public String executeAiKeywordExtraction(String articleDirectory, String range) throws Exception {
         log.info("AI 키워드 추출 시작 - 디렉토리: {}, 범위: {}", articleDirectory, range);
         
-        // 파이썬 스크립트 경로
         String scriptPath = getScriptPath("AI_script/ai_keyword.py");
         
-        // 명령어 구성 (범위 포함)
         List<String> command = Arrays.asList(
             pythonExecutablePath,
             scriptPath,
-            articleDirectory,  // 디렉토리 경로
-            range             // 처리 범위
+            articleDirectory,
+            range
         );
         
-        // 파이썬 스크립트 실행
         String output = executeCommand(command);
-        
-        // JSON 결과 추출
         String jsonResult = extractJsonFromOutput(output);
         
         log.info("AI 키워드 추출 완료 - 범위: {}", range);
@@ -117,24 +111,68 @@ public class ExcutePythonSerivce {
      * AI 키워드 추출 실행 (크롤링 개수 기반 자동 범위 설정)
      * 
      * @param articleDirectory 기사 디렉토리 경로
-     * @param crawlNum 크롤링된 기사 개수 (1이면 "1", 3이면 "1-3", 4이면 "1-4")
+     * @param crawlNum 크롤링된 기사 개수
      * @return AI 키워드 추출 결과 JSON 문자열
      */
     public String executeAiKeywordExtractionByCrawlNum(String articleDirectory, int crawlNum) throws Exception {
-        // crawlNum을 기반으로 범위 문자열 생성
         String range;
         if (crawlNum <= 0) {
-            range = "all";  // 전체 처리
+            range = "all";
         } else if (crawlNum == 1) {
-            range = "1";    // 1번만
+            range = "1";
         } else {
-            range = "1-" + crawlNum;  // 1부터 crawlNum까지
+            range = "1-" + crawlNum;
         }
         
         log.info("크롤링 개수 기반 AI 키워드 추출 - 개수: {}, 범위: {}", crawlNum, range);
-        
-        // 범위 지정 버전 호출
         return executeAiKeywordExtraction(articleDirectory, range);
+    }
+
+    /**
+     * 출력 결과에서 JSON 문자열 추출 (공통 헬퍼)
+     */
+    public String extractJsonFromOutput(String output) {
+        if (output == null || output.isBlank()) {
+            return "{\"success\": false, \"message\": \"출력이 비어있습니다.\"}";
+        }
+
+        String startMarker = "=== JSON_RESULT_START ===";
+        String endMarker = "=== JSON_RESULT_END ===";
+        
+        int startIndex = output.indexOf(startMarker);
+        int endIndex = output.indexOf(endMarker);
+        
+        if (startIndex != -1 && endIndex != -1) {
+            return output.substring(startIndex + startMarker.length(), endIndex).trim();
+        }
+        
+        String[] lines = output.split("\n");
+        for (int i = lines.length - 1; i >= 0; i--) {
+            String line = lines[i].trim();
+            if (line.startsWith("{") && line.endsWith("}")) {
+                try {
+                    objectMapper.readTree(line);
+                    return line;
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        
+        return output.trim();
+    }
+
+    /**
+     * 크롤링 결과 JSON에서 기사 디렉토리 경로 추출 (공통 헬퍼)
+     */
+    public String extractArticleDirectory(JsonNode crawlingJson) {
+        if (crawlingJson == null) {
+            return "../../data/crawling/naver_articles";
+        }
+        String directory = crawlingJson.path("articleDirectory").asText("");
+        if (directory.isEmpty()) {
+            directory = "../../data/crawling/naver_articles";
+        }
+        return directory;
     }
 
     /**
@@ -145,11 +183,10 @@ public class ExcutePythonSerivce {
         
         ProcessBuilder processBuilder = new ProcessBuilder(command);
         
-        // 환경변수에 UTF-8 인코딩 설정
         Map<String, String> env = processBuilder.environment();
         env.put("PYTHONIOENCODING", "utf-8");
         env.put("PYTHONLEGACYWINDOWSSTDIO", "utf-8");
-        env.put("HF_HUB_DISABLE_SYMLINKS_WARNING", "1");  // Hugging Face 경고 숨김
+        env.put("HF_HUB_DISABLE_SYMLINKS_WARNING", "1");
         
         processBuilder.redirectErrorStream(true);
         
@@ -157,7 +194,6 @@ public class ExcutePythonSerivce {
         
         StringBuilder output = new StringBuilder();
         
-        // UTF-8로 출력 읽기
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
             
@@ -186,7 +222,7 @@ public class ExcutePythonSerivce {
     }
 
     /**
-     * 스크립트 파일 경로 생성 - 로그 추가
+     * 스크립트 파일 경로 생성
      */
     private String getScriptPath(String scriptName) throws IOException {
         Path scriptPath = Paths.get(scriptsDirectory, scriptName);
@@ -198,32 +234,5 @@ public class ExcutePythonSerivce {
         }
         
         return scriptPath.toAbsolutePath().toString();
-    }
-
-    /**
-     * 출력 결과에서 JSON 추출
-     */
-    private String extractJsonFromOutput(String output) {
-        // === JSON_RESULT_START ===와 === JSON_RESULT_END === 사이의 JSON 추출
-        String startMarker = "=== JSON_RESULT_START ===";
-        String endMarker = "=== JSON_RESULT_END ===";
-        
-        int startIndex = output.indexOf(startMarker);
-        int endIndex = output.indexOf(endMarker);
-        
-        if (startIndex != -1 && endIndex != -1) {
-            return output.substring(startIndex + startMarker.length(), endIndex).trim();
-        }
-        
-        // 마커가 없는 경우 마지막 JSON 라인 찾기 시도
-        String[] lines = output.split("\n");
-        for (int i = lines.length - 1; i >= 0; i--) {
-            String line = lines[i].trim();
-            if (line.startsWith("{") && line.endsWith("}")) {
-                return line;
-            }
-        }
-        
-        return "{\"success\": false, \"message\": \"JSON 결과를 찾을 수 없습니다.\"}";
     }
 }
